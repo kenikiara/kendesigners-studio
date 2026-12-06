@@ -1,0 +1,46 @@
+name: Build Road to X5 APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "apps/road-to-x5/**"
+      - ".github/workflows/build-x5-apk.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: x5-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/road-to-x5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/road-to-x5/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Build release APK
+        working-directory: apps/road-to-x5/android
+        run: ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: road-to-x5-apk
+          path: apps/road-to-x5/android/app/build/outputs/apk/release/*.apk
+          retention-days: 30
