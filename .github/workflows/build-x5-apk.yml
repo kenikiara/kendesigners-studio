@@ -51,7 +51,7 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk road-to-x5.apk
           if ! gh release view road-to-x5-latest >/dev/null 2>&1; then
-            gh release create road-to-x5-latest --target "$GITHUB_SHA" --title "Road to X5 (latest Android build)" \
+            gh release create road-to-x5-latest --target "${{ github.event.repository.default_branch }}" --title "Road to X5 (latest Android build)" \
               --notes "Installable APK for the Road to X5 app. Replaced on every build from main." --latest=false
           fi
           gh release upload road-to-x5-latest road-to-x5.apk --clobber
