@@ -1,0 +1,57 @@
+name: Build Road to X5 APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "apps/road-to-x5/**"
+      - ".github/workflows/build-x5-apk.yml"
+
+permissions:
+  contents: write # publish the APK to the road-to-x5-latest release
+
+concurrency:
+  group: x5-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/road-to-x5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/road-to-x5/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Build release APK
+        working-directory: apps/road-to-x5/android
+        run: ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: road-to-x5-apk
+          path: apps/road-to-x5/android/app/build/outputs/apk/release/*.apk
+          retention-days: 30
+      - name: Publish APK to the road-to-x5-latest GitHub release (main or manual run)
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk road-to-x5.apk
+          if ! gh release view road-to-x5-latest >/dev/null 2>&1; then
+            gh release create road-to-x5-latest --target "${{ github.event.repository.default_branch }}" --title "Road to X5 (latest Android build)" \
+              --notes "Installable APK for the Road to X5 app. Replaced on every build from main." --latest=false
+          fi
+          gh release upload road-to-x5-latest road-to-x5.apk --clobber
