@@ -1,17 +1,21 @@
+import * as DocumentPicker from 'expo-document-picker';
+import { router } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { File, Paths } from 'expo-file-system';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { getSettings, setSetting } from '@/lib/db';
+import { createBackup, readBackup, restoreBackup } from '@/lib/backup';
 import { ymd } from '@/lib/dates';
 import { parseCents } from '@/lib/money';
 import { disableReminders, enableReminders, REMINDERS } from '@/lib/notifications';
 import { Btn, Card, Field, H1, H2, Row, Screen, T } from '@/ui/kit';
+import { canUseLock, confirmIdentity } from '@/ui/LockGate';
 
 export default function SettingsScreen() {
   const db = useSQLiteContext();
   const [f, setF] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
     getSettings(db).then((s) => setF({ ...s, goal_usd: String(Number(s.goal_cents) / 100) }));
@@ -51,17 +55,64 @@ export default function SettingsScreen() {
   };
 
   const backup = async () => {
+    setBusy('Preparing backup…');
     try {
-      await db.execAsync('PRAGMA wal_checkpoint(TRUNCATE)');
-      const src = new File(db.databasePath.startsWith('file://') ? db.databasePath : `file://${db.databasePath}`);
-      const dest = new File(Paths.cache, `road-to-x5-backup-${ymd()}.db`);
-      if (dest.exists) dest.delete();
-      src.copySync(dest);
-      await Sharing.shareAsync(dest.uri, { dialogTitle: 'Save your Road to X5 backup', mimeType: 'application/octet-stream' });
+      const file = await createBackup(db, setBusy);
+      setBusy(null);
+      await Sharing.shareAsync(file.uri, { dialogTitle: 'Save your Road to X5 backup', mimeType: 'application/zip' });
       await setSetting(db, 'last_backup', ymd());
+      setF((x) => ({ ...x, last_backup: ymd() }));
     } catch (e) {
       Alert.alert('Backup failed', String(e));
+    } finally {
+      setBusy(null);
     }
+  };
+
+  const restore = async () => {
+    const pick = await DocumentPicker.getDocumentAsync({ type: ['application/zip', 'application/octet-stream', '*/*'], copyToCacheDirectory: true });
+    if (pick.canceled || !pick.assets[0]) return;
+    setBusy('Reading backup…');
+    try {
+      const info = await readBackup(pick.assets[0].uri);
+      setBusy(null);
+      const c = info.counts;
+      Alert.alert(
+        'Replace everything?',
+        `Backup from ${info.json.created_at.slice(0, 10)}:\n${c.trade} trades · ${c.ledger} money entries · ${c.account} accounts · ${c.selfie} selfies\n\nAll data currently on this phone will be replaced.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Restore', style: 'destructive', onPress: async () => {
+            setBusy('Restoring…');
+            try {
+              await restoreBackup(db, info, setBusy);
+              const s2 = await getSettings(db);
+              setF({ ...s2, goal_usd: String(Number(s2.goal_cents) / 100) });
+              Alert.alert('Restored', 'Your data is back.');
+              router.replace('/');
+            } catch (e) {
+              Alert.alert('Restore failed', String(e));
+            } finally {
+              setBusy(null);
+            }
+          } },
+        ],
+      );
+    } catch (e) {
+      setBusy(null);
+      Alert.alert('Cannot read backup', String(e instanceof Error ? e.message : e));
+    }
+  };
+
+  const toggleLock = async () => {
+    const on = f.lock_enabled === '1';
+    if (!on) {
+      const err = await canUseLock();
+      if (err) return Alert.alert('App lock unavailable', err);
+    }
+    if (!(await confirmIdentity(on ? 'Confirm to turn off the lock' : 'Confirm to turn on the lock'))) return;
+    await setSetting(db, 'lock_enabled', on ? '0' : '1');
+    setF((x) => ({ ...x, lock_enabled: on ? '0' : '1' }));
   };
 
   if (!f.goal_cents) return <Screen>{null}</Screen>;
@@ -105,11 +156,20 @@ export default function SettingsScreen() {
         </Row>
       </Card>
 
+      <H2>Privacy</H2>
+      <Card style={{ gap: 10 }}>
+        <T muted size={13}>App lock: {f.lock_enabled === '1' ? 'ON. Fingerprint or phone PIN needed to open the app.' : 'off'}</T>
+        <Btn small kind="ghost" title={f.lock_enabled === '1' ? 'Turn lock off' : '🔒 Turn on fingerprint / PIN lock'} onPress={toggleLock} />
+      </Card>
+
       <H2>Backup</H2>
       <Card style={{ gap: 10 }}>
-        <T muted size={13}>Everything lives only on this phone. Export the database weekly to Google Drive, email or WhatsApp-to-self. Last backup: {f.last_backup ?? 'never'}.</T>
-        <T muted size={12}>Note: this backs up all records. Photos stay in the app folder and are not yet included.</T>
-        <Btn small kind="ghost" title="Export backup" onPress={backup} />
+        <T muted size={13}>Everything lives only on this phone. Export a full backup (records + selfies + charts + certificates) weekly to Google Drive, email or WhatsApp-to-self. Last backup: {f.last_backup ?? 'never'}.</T>
+        {busy ? <T color="#F5B942">{busy}</T> : null}
+        <Row>
+          <Btn small title="Export backup" onPress={backup} disabled={!!busy} style={{ flex: 1 }} />
+          <Btn small kind="ghost" title="Restore…" onPress={restore} disabled={!!busy} style={{ flex: 1 }} />
+        </Row>
       </Card>
     </Screen>
   );

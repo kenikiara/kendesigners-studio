@@ -9,7 +9,8 @@ Specs and wireframes: [`docs/x5-goal-tracker`](../../docs/x5-goal-tracker/README
 - **Trading**: challenge / funded / personal accounts, daily balance → P&L, 10% target bar, daily & max drawdown warnings, pass → funded in one tap, personal withdrawals. Trade journal with before/after charts, setup, R, feelings, plan-followed, lesson, "end of the move?", what's next. Edit a trade later to add a new after chart.
 - **Money**: ledger (income / expense / reinvest / adjust), payouts with certificate (image or PDF), payout reports (7/30/60/90 days), certificate wall, suggested payout split. Challenge fees and personal deposits automatically count as reinvestment.
 - **Progress**: milestones timeline ($1K → $10K → $20K → $50K → $100K) with a confetti celebration screen when one is crossed, calendar heat-map, smile timeline, win rate on workout vs non-workout days.
-- **Settings**: goal, dates, KES rate, water target, milestones, payout split, daily reminders, database backup export.
+- **Insights** (Trading → 📊): cumulative P&L chart, account balance curve, profit factor, max drawdown, results by setup, plan followed vs broken, feeling, weekday and instrument.
+- **Settings**: goal, dates, KES rate, water target, milestones, payout split, daily reminders, fingerprint/PIN app lock, full backup (records + all photos in one .zip) and restore. Today nudges you when the last backup is over a week old.
 
 **The rule:** a day is a Success Day only when the morning selfie, trading check-in, water target, workout (or rest day) and evening selfie are all done. Selfies use the live front camera only; there is no gallery option.
 
@@ -40,4 +41,4 @@ npm test                  # money, score and streak logic
 Expo Go will not work fully because the app uses native modules (camera, SQLite, notifications); use a development build.
 
 ## Not yet (next)
-Backup including photos (zip) and restore, PIN/fingerprint lock, smile time-lapse video export, equity curve chart, voice notes, setup playbook stats.
+Smile time-lapse video export, voice notes on trades, smart water reminders that stop once the target is met, website download page, optional cloud sync.

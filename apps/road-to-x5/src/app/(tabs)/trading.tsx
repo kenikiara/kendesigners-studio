@@ -66,7 +66,7 @@ export default function TradingScreen() {
         );
       })}
 
-      <H2 right={<Btn small title="+ Trade" onPress={() => router.push('/trade/new')} />}>Journal</H2>
+      <H2 right={<Row style={{ gap: 8 }}><Btn small kind="ghost" title="📊 Insights" onPress={() => router.push('/insights')} /><Btn small title="+ Trade" onPress={() => router.push('/trade/new')} /></Row>}>Journal</H2>
       <Card>
         <Row style={{ justifyContent: 'space-around' }}>
           <Stat label="Win rate" value={`${Math.round(data.winRate * 100)}%`} />

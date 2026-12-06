@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Image, Pressable, Text, View } from 'react-native';
 import { clearHabit, setHabit, type Selfie } from '@/lib/db';
-import { prettyDate, ymd } from '@/lib/dates';
+import { daysBetween, prettyDate, ymd } from '@/lib/dates';
 import { fmtKes, fmtUsd, newlyReached, nextMilestone, progress } from '@/lib/money';
 import { dailyScore, requirements } from '@/lib/score';
 import { loadDayFacts, loadGoal, loadStreak } from '@/lib/summary';
@@ -46,6 +46,8 @@ export default function TodayScreen() {
   const score = dailyScore(facts);
   const morning = selfies.find((s) => s.slot === 'morning');
   const evening = selfies.find((s) => s.slot === 'evening');
+  const lastBackup = goal.settings.last_backup;
+  const backupDue = goal.dayNumber > 3 && (!lastBackup || daysBetween(lastBackup, today) >= 7);
 
   const addWater = async (delta: number) => {
     const v = Math.max(0, facts.waterMl + delta);
@@ -201,6 +203,15 @@ export default function TodayScreen() {
           })
         )}
       </Card>
+
+      {backupDue ? (
+        <Pressable onPress={() => router.push('/settings')}>
+          <Card style={{ borderColor: C.amber }}>
+            <T bold color={C.amber}>💾 Back up your data</T>
+            <T muted size={13}>{lastBackup ? `Last backup ${prettyDate(lastBackup)}.` : 'No backup yet.'} Everything is only on this phone. Tap to export.</T>
+          </Card>
+        </Pressable>
+      ) : null}
 
       <Row>
         <Btn title="+ Payout" kind="gold" onPress={() => router.push('/payout/new')} style={{ flex: 1 }} />
