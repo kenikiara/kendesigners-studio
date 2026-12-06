@@ -8,7 +8,7 @@ on:
       - ".github/workflows/build-x5-apk.yml"
 
 permissions:
-  contents: read
+  contents: write # publish the APK to the road-to-x5-latest release (main only)
 
 concurrency:
   group: x5-apk-${{ github.ref }}
@@ -44,3 +44,14 @@ jobs:
           name: road-to-x5-apk
           path: apps/road-to-x5/android/app/build/outputs/apk/release/*.apk
           retention-days: 30
+      - name: Publish APK for the website download page (main only)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk road-to-x5.apk
+          if ! gh release view road-to-x5-latest >/dev/null 2>&1; then
+            gh release create road-to-x5-latest --target "$GITHUB_SHA" --title "Road to X5 (latest Android build)" \
+              --notes "Installable APK for the Road to X5 app. Replaced on every build from main." --latest=false
+          fi
+          gh release upload road-to-x5-latest road-to-x5.apk --clobber

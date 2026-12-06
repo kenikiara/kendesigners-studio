@@ -26,7 +26,7 @@ npx eas-cli@latest login
 npx eas-cli@latest build -p android --profile preview   # gives a download link + QR code
 ```
 
-**Host it on your website:** copy the APK to `public/apps/road-to-x5.apk` in the website and link to it, or keep it private and just send it to your phone.
+**From your website:** after this is merged to `main`, every build also uploads the APK to the GitHub release `road-to-x5-latest`, and the unlisted page **kendesigners.com/apps/road-to-x5/** (kept out of Google and the sitemap) links straight to it. Open that page on your phone and tap *Download APK*. Deploy the site as usual (`npm run deploy`).
 
 Updating: install the new APK over the old one. Your data stays. The CI build is signed with Expo's default debug key, which is fine for your own phone. Before sharing with other people, create your own keystore (see EAS credentials) and keep it backed up.
 
@@ -41,4 +41,4 @@ npm test                  # money, score and streak logic
 Expo Go will not work fully because the app uses native modules (camera, SQLite, notifications); use a development build.
 
 ## Not yet (next)
-Smile time-lapse video export, voice notes on trades, smart water reminders that stop once the target is met, website download page, optional cloud sync.
+Smile time-lapse video export, voice notes on trades, smart water reminders that stop once the target is met, optional cloud sync.
