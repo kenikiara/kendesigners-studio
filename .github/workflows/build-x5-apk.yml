@@ -17,6 +17,8 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
     defaults:
       run:
         working-directory: apps/road-to-x5
@@ -45,7 +47,7 @@ jobs:
           path: apps/road-to-x5/android/app/build/outputs/apk/release/*.apk
           retention-days: 30
       - name: Publish APK for the website download page (main only)
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -55,3 +57,18 @@ jobs:
               --notes "Installable APK for the Road to X5 app. Replaced on every build from main." --latest=false
           fi
           gh release upload road-to-x5-latest road-to-x5.apk --clobber
+      - name: Deploy download page to Vercel
+        if: (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && env.VERCEL_TOKEN != ''
+        run: |
+          site="$RUNNER_TEMP/road-to-x5"
+          mkdir -p "$site"
+          cp web/index.html "$site/index.html"
+          cp android/app/build/outputs/apk/release/app-release.apk "$site/road-to-x5.apk"
+          size=$(du -m "$site/road-to-x5.apk" | cut -f1)
+          version=$(node -p "require('./app.json').expo.version")
+          sed -i "s|BUILD_INFO|Version ${version} · ${size} MB · built $(date -u +%Y-%m-%d)|" "$site/index.html"
+          printf '{"headers":[{"source":"/road-to-x5.apk","headers":[{"key":"Content-Type","value":"application/vnd.android.package-archive"},{"key":"Content-Disposition","value":"attachment; filename=road-to-x5.apk"}]}]}' > "$site/vercel.json"
+          cd "$site"
+          url=$(npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN")
+          echo "Deployed: $url"
+          echo "### Road to X5 is live: $url" >> "$GITHUB_STEP_SUMMARY"
